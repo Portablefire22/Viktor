@@ -1,0 +1,21 @@
+﻿@page "/"
+
+<PageTitle>Home</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">Hello!</MudText>
+<MudText Class="mb-8">The old site has moved to <a target="_blank" href="https://lilith.rs">Lilith.rs!</a></MudText>
+
+<br />
+<MudText Typo="Typo.body2">
+    As it stands, this domain is going to be used for any development project I have that requires a web-server. The 
+    current project, and what this website is about, is a monitoring website for a Minecraft base. 
+    
+    <MudText Typo="Typo.h4">Why?</MudText>
+    I wanted to monitor the vitals of my base and realised I could hook up a web-site to some ComputerCraft 
+    computers to update data on a website.
+    
+    <MudText Typo="Typo.h4">How?</MudText>
+    Using the mod CC: Tweaked, I am able to use Computers to retrieve information from a block, e.g. the amount of 
+    power it contains, and send that to an external server via HTTP. This website then uses a C# back/frontend to 
+    update the visuals according to the received data.
+</MudText>

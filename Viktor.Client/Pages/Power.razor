@@ -1,0 +1,101 @@
+﻿@page "/Power"
+@using System.Collections.Frozen
+@using System.Timers
+@using Viktor.Client.Data
+@using Viktor.Data.Model
+
+@inject HttpClient Client
+
+@rendermode InteractiveWebAssembly
+
+<PageTitle>Power</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">Power</MudText>
+
+<div class="d-flex">
+    <MudPaper Class="doc-section-component-container flex-grow-0">
+        <MudText Typo="Typo.h4" Align="Align.Center">Induction</MudText>
+        <MudChart ChartType="ChartType.Line" ChartSeries="@_series" @bind-SelectedIndex="_index" Width="@_width" Height="@_height" ChartOptions="@_options" AxisChartOptions="_axisChartOptions"/>
+    </MudPaper>
+</div>
+
+@code {
+    private int _index = -1; //default value cannot be 0 -> first selectedindex is 0.
+    private ChartOptions _options = new ChartOptions();
+    private AxisChartOptions _axisChartOptions = new AxisChartOptions();
+    private string _width = "650px";
+    private string _height = "350px";
+
+    private List<ChartSeries> _series = new List<ChartSeries>()
+    {
+        new ChartSeries() { Name = "Storage", Data = new double[] { 55, 41, 35, 41, 49, 52, 65, 51, 55 }, LineDisplayType = LineDisplayType.Area},
+        new ChartSeries() { Name = "Input", Data = new double[] { 90, 79, 72, 69, 62, 62, 55, 65, 70 } },
+        new ChartSeries() { Name = "Output", Data = new double[] { 10, 41, 35, 51, 49, 62, 69, 91, 148 } },
+    };
+
+    // private string[] _xAxisLabels = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep" };
+
+    private MachineDTO[]? Machines { get; set; } 
+    private Dictionary<int, PowerDTO[]> PowerSets { get; set; }
+
+    private Timer _timer;
+    
+    protected override void OnInitialized()
+    {
+        Machines = new MachineDTO[0];
+        PowerSets = new Dictionary<int, PowerDTO[]>();
+    }
+
+    private async Task GetPowerSets()
+    {
+        Machines = await Client.GetFromJsonAsync<MachineDTO[]>($"/api/Machine");
+        foreach (var machine in Machines)
+        {
+            var powerset = await Client.GetFromJsonAsync<PowerDTO[]>($"/api/Power/{machine.Id}-60");
+            if (powerset == null) continue;
+            PowerSets[machine.Id] =  powerset;
+        }
+    }
+
+    private void UpdateGraph()
+    {
+        var set = PowerSets.First().Value;
+        var setLength = set.Length;
+        var inputDat = new double[setLength];
+        var outputDat = new double[setLength];
+        var storageDat = new double[setLength];
+        
+        for (int i = 0; i < setLength; i++)
+        {
+            inputDat[i] = set[i].Input;
+            outputDat[i] = set[i].Output;
+            storageDat[i] = set[i].CurrentStorage;
+        }
+        
+        _series = new List<ChartSeries>()
+        {
+            new ChartSeries() { Name = "Input", Data = inputDat},
+            new ChartSeries() { Name = "Output", Data = outputDat },
+            new ChartSeries() { Name = "Storage", Data = storageDat, LineDisplayType = LineDisplayType.Area},
+        };
+        _options.MaxNumYAxisTicks = (int)double.Round(set[0].MaxStorage);
+    }
+    
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _timer = new();
+        _timer.Interval = 1000;
+        _timer.Elapsed += async (object? sender, ElapsedEventArgs e) =>
+        {
+            await GetPowerSets();
+            UpdateGraph();
+            await InvokeAsync(StateHasChanged);
+        };
+        _timer.Enabled = true;
+        await GetPowerSets();
+        UpdateGraph();
+        await InvokeAsync(StateHasChanged);
+    }
+
+}
